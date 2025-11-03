@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sumadhura Geometica Pvt Ltd - Canal Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    h1 {
+      text-align: center;
+      color: #1f2937;
+      margin-bottom: 10px;
+    }
+    #legend {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-color {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+    }
+    select {
+      display: block;
+      margin: 0 auto 20px auto;
+      padding: 8px;
+      font-size: 16px;
+      border-radius: 6px;
+    }
+    #dashboard {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+    }
+    .card {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      width: 260px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      transition: transform 0.2s ease, background-color 0.3s ease, color 0.3s ease;
+      color: #111827;
+    }
+    .card:hover {
+      transform: scale(1.03);
+    }
+    h2 {
+      margin-top: 0;
+    }
+    .file-link {
+      color: #fef08a;
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .file-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <h1>Sumadhura Geometica Pvt Ltd - Canal Progress Dashboard</h1>
+
+  <div id="legend">
+    <div class="legend-item"><div class="legend-color" style="background:red;"></div> Submitted</div>
+    <div class="legend-item"><div class="legend-color" style="background:green;"></div> Approved</div>
+    <div class="legend-item"><div class="legend-color" style="background:blue;"></div> Billed</div>
+    <div class="legend-item"><div class="legend-color" style="background:purple;"></div> Settled</div>
+  </div>
+
+  <select id="canalSelect">
+    <option value="">-- Select Canal --</option>
+  </select>
+
+  <div id="dashboard"></div>
+
+  <script>
+    const sheetId = "1UlxlEjalqMG4jVqine0ZzLNXDa-uzK-F_foMpXezJXI";
+    const apiKey = "AIzaSyBBJ9Hr24NrcIkk1-kPPjSFnMIAfG7FSqY";
+    const range = "A1:M500";
+
+    let allRows = [];
+    let currentCanal = "";
+
+    async function fetchData() {
+      const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?key=${apiKey}`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        allRows = data.values || [];
+        populateDropdown();
+        if (currentCanal) renderDashboard(currentCanal);
+      } catch (e) {
+        console.error("Error fetching sheet:", e);
+      }
+    }
+
+    function populateDropdown() {
+      const select = document.getElementById("canalSelect");
+      const canals = [...new Set(allRows.slice(1).map(r => r[0]).filter(Boolean))];
+      const existingOptions = Array.from(select.options).map(o => o.value);
+      canals.forEach(c => {
+        if (!existingOptions.includes(c)) {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c;
+          select.appendChild(opt);
+        }
+      });
+    }
+
+    function getColor(row) {
+      const submitted = row[6]?.toLowerCase() === "yes";
+      const approved  = row[7]?.toLowerCase() === "yes";
+      const billed    = row[8]?.toLowerCase() === "yes";
+      const settled   = row[9]?.toLowerCase() === "yes";
+      if (settled) return "purple";
+      if (billed) return "blue";
+      if (approved) return "green";
+      if (submitted) return "red";
+      return "#6b7280";
+    }
+
+    function getTextColor(bg) {
+      const light = ["#f3f4f6", "#fff"];
+      return ["red", "green", "blue", "purple"].includes(bg) ? "white" : "#111827";
+    }
+
+    function addField(label, value) {
+      if (!value || value.trim() === "" || value === "-") return "";
+      return `<p><b>${label}:</b> ${value}</p>`;
+    }
+
+    function renderDashboard(canal) {
+      const rows = allRows.slice(1).filter(r => r[0] === canal);
+      const container = document.getElementById("dashboard");
+      container.innerHTML = "";
+
+      rows.forEach(row => {
+        const color = getColor(row);
+        const [name, category, unit, total, done, ayacut, submitted, approved, billed, settled, rev, revReason, filePath] = row;
+
+        let fields = "";
+        fields += addField("Unit", unit);
+        fields += addField("Total", total);
+        fields += addField("Done", done);
+        fields += addField("Ayacut (acre)", ayacut);
+        fields += addField("Submitted", submitted);
+        fields += addField("Approved", approved);
+        fields += addField("Billed", billed);
+        fields += addField("Settled", settled);
+        fields += addField("Revision", rev);
+        fields += addField("Reason", revReason);
+
+        if (filePath && filePath.trim() !== "") {
+          const link = `<a class="file-link" href="file:///${filePath.replace(/\\/g, "/")}" target="_blank">${filePath}</a>`;
+          fields += `<p><b>File:</b> ${link}</p>`;
+        }
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.style.backgroundColor = color;
+        card.style.color = "white";
+        card.innerHTML = `<h2>${category}</h2>${fields}`;
+        container.appendChild(card);
+      });
+    }
+
+    document.getElementById("canalSelect").addEventListener("change", e => {
+      currentCanal = e.target.value;
+      renderDashboard(currentCanal);
+    });
+
+    fetchData();
+    setInterval(fetchData, 30000);
+  </script>
+</body>
+</html>
